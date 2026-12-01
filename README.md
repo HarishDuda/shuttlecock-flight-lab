@@ -4,7 +4,9 @@ A 3D badminton shuttlecock simulator that runs in the browser. It models the shu
 
 ## Run it
 
-Open `shuttle-lab.html` in any modern browser. It is a single file. It needs an internet connection to load three.js and the fonts from a CDN.
+**Live demo:** https://harishduda.github.io/shuttlecock-flight-lab/
+
+Or open `index.html` in any modern browser. It is a single file. It needs an internet connection to load three.js and the fonts from a CDN.
 
 **Controls:** pick a shot (Clear, Smash, Drop, Drive, Lift, Net shot) or set speed, angle, contact point, wind, altitude and temperature yourself. <kbd>Space</kbd> hits, <kbd>1</kbd>–<kbd>6</kbd> pick a shot, <kbd>C</kbd> changes camera. Use the **Follow** camera with slow motion to watch the flip.
 
@@ -38,7 +40,7 @@ The measured flip times come from film at 5 ms and 6.5 ms per frame, so they are
 
 - `src/physics.js`: the physics model, with no dependencies. It also runs in Node (`require('./src/physics.js')`).
 - `src/app.html`: the page (three.js scene, controls, charts, validation).
-- `build.sh`: puts `src/physics.js` inside `src/app.html` and writes `shuttle-lab.html`.
+- `build.sh`: puts `src/physics.js` inside `src/app.html` and writes `index.html` (standalone page, used by GitHub Pages) and `shuttle-lab.html` (the same page without the document wrapper, for the Claude artifact).
 
 After editing anything in `src/`, run:
 
