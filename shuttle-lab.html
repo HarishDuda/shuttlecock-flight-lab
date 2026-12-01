@@ -1,0 +1,1184 @@
+<meta charset="utf-8">
+<title>Shuttlecock Flight Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one-screen lab bench. 3D high-speed-camera viewport on the left, instrument panel (controls, live graphs, results) on the right; stacks on phones. */
+:root {
+  --bg: #e9edf0;
+  --panel: #f8fafb;
+  --ink: #15212a;
+  --muted: #5a6a75;
+  --line: #d3dbe1;
+  --chip: #e1e7ec;
+  --accent: #b9621a;      /* cork amber */
+  --accent-ink: #ffffff;
+  --court: #1d6b57;       /* mat green */
+  --good: #1d8549;
+  --bad: #be3a2f;
+  --plot-grid: #e2e8ec;
+  --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1316; --panel: #131b20; --ink: #e4ebef; --muted: #8b9ca6; --line: #24313a; --chip: #1c262d;
+    --accent: #e48a40; --accent-ink: #1a1007; --court: #2f8f74; --good: #3cb371; --bad: #e0625a; --plot-grid: #1d2830;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1316; --panel: #131b20; --ink: #e4ebef; --muted: #8b9ca6; --line: #24313a; --chip: #1c262d;
+  --accent: #e48a40; --accent-ink: #1a1007; --court: #2f8f74; --good: #3cb371; --bad: #e0625a; --plot-grid: #1d2830;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; }
+* { box-sizing: border-box; }
+
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 380px; height: 100%; }
+.stage { position: relative; min-width: 0; min-height: 0; background: #1a2228; overflow: hidden; }
+#view { display: block; width: 100%; height: 100%; touch-action: none; }
+
+.panel { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; min-width: 0;
+  padding-block: 18px 28px; padding-left: 18px; padding-right: max(18px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 22px; }
+
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 30px; letter-spacing: 0.01em; line-height: 1; margin: 0; text-transform: uppercase; }
+.lede { margin: 6px 0 0; color: var(--muted); line-height: 1.45; font-size: 13px; }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 10px; color: var(--muted); }
+section { display: flex; flex-direction: column; }
+
+/* shot presets */
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.shot { font: 600 15px/1 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; padding: 10px 6px 9px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--chip); color: var(--ink); cursor: pointer; text-align: center; }
+.shot small { display: block; font: 400 11px/1.2 var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--muted); margin-top: 4px; }
+.shot:hover { border-color: var(--accent); }
+.shot[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.shot[aria-pressed="true"] small { color: var(--accent-ink); opacity: 0.8; }
+
+/* sliders */
+.ctl { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 10px; margin-bottom: 10px; }
+.ctl label { font-size: 13px; }
+.ctl output { font: 500 12px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.ctl input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
+details.more summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+details.more summary:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 12px; }
+.seg button { font: 500 13px var(--font-body); padding: 6px 12px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+
+.toggles { display: flex; flex-direction: column; gap: 8px; }
+.toggles label { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.35; cursor: pointer; }
+.toggles input { accent-color: var(--accent); margin-top: 2px; }
+.toggles span small { display: block; color: var(--muted); font-size: 12px; }
+
+/* plots */
+.plot { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+.plot-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; }
+.plot-head b { font-weight: 600; }
+.legend { display: flex; gap: 10px; color: var(--muted); font-size: 11.5px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--accent); vertical-align: middle; margin-right: 4px; }
+.legend i.dash { border-top: 2px dashed var(--muted); }
+canvas.chart { width: 100%; height: 150px; display: block; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+
+/* results */
+.results { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--line); }
+.results div { padding: 9px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.results div:nth-child(odd) { padding-right: 10px; }
+.results dt { font-size: 11.5px; color: var(--muted); letter-spacing: 0.02em; }
+.results dd { margin: 0; font: 500 17px var(--font-mono); font-variant-numeric: tabular-nums; }
+.verdict { display: inline-block; font: 700 13px var(--font-display); letter-spacing: 0.08em; padding: 2px 7px; border-radius: 4px; margin-left: 6px; vertical-align: 2px; }
+.verdict.in { background: var(--good); color: #fff; }
+.verdict.out { background: var(--bad); color: #fff; }
+.verdict.net { background: var(--muted); color: var(--panel); }
+
+.notes { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.notes p { margin: 0 0 8px; }
+.notes b { color: var(--ink); font-weight: 600; }
+kbd { font: 500 11px var(--font-mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--chip); color: var(--ink); }
+
+/* viewport HUD (sits on the dark 3D scene in every theme) */
+.hud { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); top: 14px; color: #f2f5f7; pointer-events: none;
+  font-family: var(--font-mono); text-shadow: 0 1px 2px rgba(0,0,0,0.5); display: flex; gap: 22px; flex-wrap: wrap; }
+.hud .r { display: flex; flex-direction: column; }
+.hud .k { font: 600 11px var(--font-display); letter-spacing: 0.12em; text-transform: uppercase; color: #a9b7c0; }
+.hud .v { font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.hud .v small { font-size: 12px; color: #a9b7c0; margin-left: 3px; }
+.badge { position: absolute; right: 14px; top: 14px; font: 700 13px var(--font-display); letter-spacing: 0.1em; text-transform: uppercase;
+  background: #e48a40; color: #1a1007; padding: 4px 9px; border-radius: 4px; }
+.callout { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font: 700 44px var(--font-display); letter-spacing: 0.06em;
+  color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,0.6); pointer-events: none; transition: opacity 0.4s; }
+.callout.in { color: #7be3a4; } .callout.out { color: #ff8a80; } .callout.net { color: #e2e8ec; }
+.bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+  padding: 10px max(12px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(transparent, rgba(8,12,15,0.75)); }
+.group { display: flex; gap: 4px; background: rgba(10,15,19,0.65); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 3px; }
+.group span { font: 600 11px var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: #93a3ad; align-self: center; padding: 0 6px 0 4px; }
+.group button { font: 500 12.5px var(--font-body); color: #dfe6ea; background: transparent; border: 0; border-radius: 5px; padding: 6px 9px; cursor: pointer; }
+.group button[aria-pressed="true"] { background: #f2f5f7; color: #101619; }
+.hit { font: 700 18px var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; background: #e48a40; color: #1a1007; border: 0; border-radius: 8px; padding: 10px 22px; cursor: pointer; }
+.hit:hover { background: #f09a52; }
+
+/* validation */
+.val-lede { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+canvas.chart.tall { height: 190px; }
+.legend i.dot { width: 9px; height: 9px; border: 0; border-radius: 50%; background: var(--accent); vertical-align: -1px; }
+.legend i.dot.ink { background: var(--ink); }
+.refs { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.refs a { color: var(--ink); }
+.caveat { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 10px 0 0; }
+
+@media (max-width: 860px) {
+  html, body { height: auto; }
+  .app { grid-template-columns: 1fr; height: auto; }
+  .stage { height: 62vh; min-height: 380px; }
+  .panel { border-left: 0; border-top: 1px solid var(--line); overflow: visible; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .hud { gap: 14px; } .hud .v { font-size: 20px; }
+  .callout { font-size: 32px; }
+  .group span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .callout { transition: none; } }
+</style>
+
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="view" aria-label="3D view of the badminton court and shuttlecock"></canvas>
+    <div class="hud" aria-live="off">
+      <div class="r"><span class="k">Speed</span><span class="v" id="hSpeed">0<small>km/h</small></span></div>
+      <div class="r"><span class="k">Height</span><span class="v" id="hHeight">0.00<small>m</small></span></div>
+      <div class="r"><span class="k">Time</span><span class="v" id="hTime">0.000<small>s</small></span></div>
+      <div class="r"><span class="k">Nose vs flight</span><span class="v" id="hAoa">0<small>°</small></span></div>
+      <div class="r"><span class="k">Spin</span><span class="v" id="hSpin">0<small>rev/s</small></span></div>
+    </div>
+    <div class="badge" id="badge" hidden>High-speed cam ×0.02</div>
+    <div class="callout" id="callout" style="opacity:0"></div>
+    <div class="bar">
+      <div class="group" role="group" aria-label="Camera">
+        <span>Camera</span>
+        <button data-cam="broadcast" aria-pressed="true">Broadcast</button>
+        <button data-cam="side" aria-pressed="false">Side</button>
+        <button data-cam="follow" aria-pressed="false">Follow</button>
+      </div>
+      <div class="group" role="group" aria-label="Playback speed">
+        <span>Speed</span>
+        <button data-ts="1" aria-pressed="false">1×</button>
+        <button data-ts="0.25" aria-pressed="true">¼×</button>
+        <button data-ts="0.05" aria-pressed="false">1/20×</button>
+      </div>
+      <button class="hit" id="hitBtn" title="Hit (Space)">Hit</button>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <header>
+      <h1>Shuttlecock Flight Lab</h1>
+      <p class="lede">A 5 g shuttle simulated as a spinning rigid body: drag at the skirt, torque that flips it cork-first, vane spin, net and floor contact. Pick a shot or set your own, then press <kbd>Space</kbd>.</p>
+    </header>
+
+    <section>
+      <h2>Shot</h2>
+      <div class="shots" id="shots"></div>
+    </section>
+
+    <section>
+      <h2>Launch</h2>
+      <div class="ctl"><label for="speed">Speed off the racket</label><output id="speedOut"></output><input type="range" id="speed" min="2" max="140" step="0.5"></div>
+      <div class="ctl"><label for="elev">Elevation angle</label><output id="elevOut"></output><input type="range" id="elev" min="-35" max="85" step="0.5"></div>
+      <div class="ctl"><label for="azim">Direction (left / right)</label><output id="azimOut"></output><input type="range" id="azim" min="-25" max="25" step="0.5"></div>
+      <div class="ctl"><label for="hgt">Contact height</label><output id="hgtOut"></output><input type="range" id="hgt" min="0.2" max="3.3" step="0.05"></div>
+      <div class="ctl"><label for="dist">Distance from net</label><output id="distOut"></output><input type="range" id="dist" min="0.4" max="6.6" step="0.05"></div>
+      <div class="ctl"><label for="lat">Position across court</label><output id="latOut"></output><input type="range" id="lat" min="-3" max="3" step="0.05"></div>
+    </section>
+
+    <section>
+      <h2>Shuttle &amp; air</h2>
+      <div class="seg" role="group" aria-label="Shuttle type">
+        <button data-type="feather" aria-pressed="true">Feather</button>
+        <button data-type="nylon" aria-pressed="false">Nylon</button>
+      </div>
+      <div class="ctl"><label for="vt">Terminal speed (speed grade)</label><output id="vtOut"></output><input type="range" id="vt" min="6.0" max="7.4" step="0.05" value="6.7"></div>
+      <div class="ctl"><label for="windX">Wind along court</label><output id="windXOut"></output><input type="range" id="windX" min="-4" max="4" step="0.1" value="0"></div>
+      <div class="ctl"><label for="windZ">Crosswind</label><output id="windZOut"></output><input type="range" id="windZ" min="-3" max="3" step="0.1" value="0"></div>
+      <details class="more">
+        <summary>Altitude and temperature</summary>
+        <div class="ctl"><label for="alt">Hall altitude</label><output id="altOut"></output><input type="range" id="alt" min="0" max="3000" step="50" value="0"></div>
+        <div class="ctl"><label for="temp">Air temperature</label><output id="tempOut"></output><input type="range" id="temp" min="5" max="40" step="1" value="20"></div>
+      </details>
+      <div class="toggles">
+        <label><input type="checkbox" id="flip" checked><span>Leaves the racket skirt-first<small>As in a real hit. Turn off to launch it cork-first.</small></span></label>
+        <label><input type="checkbox" id="slowmo" checked><span>Slow motion right after the hit<small>Shows the flip at high-speed camera speed for the first 0.12 s.</small></span></label>
+        <label><input type="checkbox" id="vac" checked><span>Show the no-drag path<small>Where a ball with no air resistance would go.</small></span></label>
+        <label><input type="checkbox" id="big" checked><span>Draw the shuttle 3× larger<small>Real size is 85 mm long. Physics is unchanged.</small></span></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Live readings</h2>
+      <div class="plot">
+        <div class="plot-head"><b>Side view: height vs court position</b></div>
+        <canvas class="chart" id="cPath" height="150"></canvas>
+        <div class="legend"><span><i></i>Shuttle</span><span><i class="dash"></i>No air resistance</span></div>
+      </div>
+      <div class="plot">
+        <div class="plot-head"><b>Speed vs time</b><span class="legend" id="vtLabel"></span></div>
+        <canvas class="chart" id="cSpeed" height="150"></canvas>
+        <div class="legend"><span><i></i>Speed</span><span><i class="dash"></i>Terminal speed</span></div>
+      </div>
+      <div class="plot">
+        <div class="plot-head"><b>Flip: angle between nose and flight path</b><span class="legend">first 300 ms</span></div>
+        <canvas class="chart" id="cAoa" height="150"></canvas>
+        <div class="legend"><span>180° skirt leads · 0° cork leads</span></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Last shot</h2>
+      <dl class="results" id="results">
+        <div><dt>Flip completed in</dt><dd id="rFlip">–</dd></div>
+        <div><dt>Speed after 0.1 s</dt><dd id="rDecel">–</dd></div>
+        <div><dt>Highest point</dt><dd id="rApex">–</dd></div>
+        <div><dt>Flight time</dt><dd id="rTime">–</dd></div>
+        <div><dt>Landed</dt><dd id="rLand">–</dd></div>
+        <div><dt>Landing speed</dt><dd id="rVland">–</dd></div>
+        <div><dt>Peak spin</dt><dd id="rSpin">–</dd></div>
+        <div><dt>No-drag ball would land</dt><dd id="rVac">–</dd></div>
+      </dl>
+    </section>
+
+    <section id="validation">
+      <h2>Checked against published data</h2>
+      <p class="val-lede">These runs use the same model as the simulator, with a feather shuttle at sea level and 20 °C. They are computed in your browser when the page loads.</p>
+
+      <div class="plot">
+        <div class="plot-head"><b>Flip and settling time after the hit</b></div>
+        <canvas class="chart" id="cValFlip" height="150"></canvas>
+        <div class="legend"><span><i class="dot ink"></i>Measured, high-speed film [1]</span><span><i class="dot"></i>This model</span></div>
+      </div>
+
+      <div class="plot">
+        <div class="plot-head"><b>Nine launches from the Cohen et al. experiments</b></div>
+        <canvas class="chart tall" id="cValTraj" height="190"></canvas>
+        <div class="legend"><span><i></i>This model</span><span><i class="dash"></i>Drag model that matched the filmed flights [1]</span></div>
+      </div>
+
+      <dl class="results" id="valStats">
+        <div><dt>Terminal speed</dt><dd id="vVt">–</dd></div>
+        <div><dt>Published [1]</dt><dd>6.7 m/s</dd></div>
+        <div><dt>Drag area C<sub>d</sub>·S</dt><dd id="vCdS">–</dd></div>
+        <div><dt>Published [1]</dt><dd>18.2 ± 1.4 cm²</dd></div>
+        <div><dt>Range difference, 9 launches</dt><dd id="vRange">–</dd></div>
+        <div><dt>Largest single difference</dt><dd id="vRangeMax">–</dd></div>
+      </dl>
+      <p class="caveat" id="vCaveat"></p>
+      <ol class="refs">
+        <li>C. Cohen, B. Darbois Texier, D. Quéré, C. Clanet, <a href="https://iopscience.iop.org/article/10.1088/1367-2630/17/6/063001" target="_blank" rel="noopener">“The physics of badminton”</a>, New J. Phys. 17, 063001 (2015). Flip data: Fig. 3 and §1.2. Trajectories: Fig. 10 (U₀, θ₀ listed there; launch height not given, 1 m used here). C<sub>d</sub> = 0.65 ± 0.05 with S = 28 cm².</li>
+        <li>Moment of inertia 1.2 × 10⁻⁶ kg·m² and a 3.0 cm gap between centre of mass and centre of pressure are A. Cooke's values as quoted in [1]; the model uses them directly.</li>
+        <li>Other measured drag coefficients range from 0.48 to 0.65 depending on method and reference area: <a href="https://www.worldbadminton.com/reference/research/documents/5084354.pdf" target="_blank" rel="noopener">Cooke</a>, <a href="https://www.worldbadminton.com/reference/research/documents/Aerodynamics_of_a_Badminton_Shuttlecock.pdf" target="_blank" rel="noopener">McLachlan et al.</a>, <a href="https://docs.lib.purdue.edu/cgi/viewcontent.cgi?article=1095&context=resec-isea" target="_blank" rel="noopener">ISEA 2022</a>.</li>
+      </ol>
+    </section>
+
+    <section class="notes">
+      <h2>How the model works</h2>
+      <p><b>Drag.</b> Quadratic drag F = ½ρC<sub>d</sub>Av² acts at the skirt's centre of pressure, 30 mm behind the centre of mass. C<sub>d</sub> is solved from the terminal speed you set (about 0.54 for 6.7 m/s), and rises when the shuttle flies side-on.</p>
+      <p><b>Flip.</b> Because drag acts behind the centre of mass, it turns the shuttle like the fins on an arrow. Off the racket the skirt leads, so the shuttle swings round 180° in roughly 10–60 ms depending on speed, then wobbles briefly and settles. The racket also starts it turning, at about 1 rad/s per m/s of launch speed, and it leaves the strings about 30° off the reversed flight line, because the direction the shuttle arrives from rarely matches the direction it is hit. A larger angle gives the drag more leverage, which is why slow shots still flip in about 40 ms.</p>
+      <p><b>Spin.</b> The overlapping feathers act as vanes and spin the shuttle about its axis at a rate set by its airspeed. Nylon skirts spin less. Rotation uses Euler's equations, so gyroscopic effects are included.</p>
+      <p><b>Contact.</b> The net is 1.524 m high at the centre; a shuttle clipping the tape loses most of its speed. On the floor the cork bounces about 18% of its impact speed, then the shuttle comes to rest.</p>
+      <p><b>Keys.</b> <kbd>Space</kbd> hit · <kbd>1</kbd>–<kbd>6</kbd> shots · <kbd>C</kbd> camera. Drag the view to orbit, scroll or pinch to zoom.</p>
+    </section>
+  </aside>
+</div>
+
+<script>
+// Shuttlecock rigid-body physics (6 degrees of freedom).
+// World frame: x along the court (net at x = 0), y up, z across the court. SI units.
+// Body frame: +Y points from the skirt to the cork nose (the shuttle's axis).
+(function (root) {
+  'use strict';
+
+  // ---------- small vector / quaternion helpers ----------
+  const v3 = (x = 0, y = 0, z = 0) => ({ x, y, z });
+  const add = (a, b) => v3(a.x + b.x, a.y + b.y, a.z + b.z);
+  const sub = (a, b) => v3(a.x - b.x, a.y - b.y, a.z - b.z);
+  const scl = (a, s) => v3(a.x * s, a.y * s, a.z * s);
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const cross = (a, b) => v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+  const len = (a) => Math.sqrt(dot(a, a));
+  const norm = (a) => { const l = len(a); return l > 1e-12 ? scl(a, 1 / l) : v3(0, 1, 0); };
+
+  const q4 = (w = 1, x = 0, y = 0, z = 0) => ({ w, x, y, z });
+  const qmul = (a, b) => q4(
+    a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+    a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+    a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+    a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w);
+  const qnorm = (q) => { const l = Math.hypot(q.w, q.x, q.y, q.z); return q4(q.w / l, q.x / l, q.y / l, q.z / l); };
+  const qconj = (q) => q4(q.w, -q.x, -q.y, -q.z);
+  const qrot = (q, v) => { const r = qmul(qmul(q, q4(0, v.x, v.y, v.z)), qconj(q)); return v3(r.x, r.y, r.z); };
+  // quaternion that rotates unit vector a onto unit vector b
+  const qFromTo = (a, b) => {
+    const d = dot(a, b);
+    if (d < -0.999999) { // opposite: rotate 180° about any perpendicular axis
+      let ax = cross(v3(1, 0, 0), a); if (len(ax) < 1e-6) ax = cross(v3(0, 0, 1), a);
+      ax = norm(ax); return q4(0, ax.x, ax.y, ax.z);
+    }
+    const c = cross(a, b);
+    return qnorm(q4(1 + d, c.x, c.y, c.z));
+  };
+  const qAxisAngle = (ax, ang) => { const s = Math.sin(ang / 2); ax = norm(ax); return q4(Math.cos(ang / 2), ax.x * s, ax.y * s, ax.z * s); };
+
+  // ---------- shuttle & environment ----------
+  const G = 9.81;
+  const SHUTTLE_TYPES = {
+    feather: { mass: 0.0051, skirtDia: 0.066, It: 1.2e-6, Ia: 0.9e-6, cpOffset: 0.030, spinPerMps: 5, pitchDamp: 2.5, sideDrag: 0.45, baseDamp: 2, hitTilt: 30, label: 'Feather (goose)' },
+    nylon:   { mass: 0.0053, skirtDia: 0.066, It: 1.4e-6, Ia: 1.0e-6, cpOffset: 0.027, spinPerMps: 3,  pitchDamp: 2.0, sideDrag: 0.45, baseDamp: 2, hitTilt: 30, label: 'Nylon' }
+  };
+
+  // Air density from altitude (m) and temperature (°C): ISA pressure model + ideal gas.
+  function airDensity(altitude, tempC) {
+    const p = 101325 * Math.pow(1 - 2.25577e-5 * altitude, 5.25588);
+    return p / (287.05 * (tempC + 273.15));
+  }
+
+  function makeParams(opts = {}) {
+    const type = SHUTTLE_TYPES[opts.type || 'feather'];
+    const rho = airDensity(opts.altitude ?? 0, opts.temp ?? 20);
+    const area = Math.PI * (type.skirtDia / 2) ** 2;
+    const vtRef = opts.terminalVelocity ?? 6.7; // terminal speed at sea level, 20 °C (speed grade)
+    const rhoRef = airDensity(0, 20);
+    const Cd = 2 * type.mass * G / (rhoRef * area * vtRef * vtRef);
+    const vt = Math.sqrt(2 * type.mass * G / (rho * area * Cd));
+    return {
+      ...type, rho, area, Cd, vt,
+      wind: opts.wind || v3(0, 0, 0),
+      flip: opts.flip ?? true
+    };
+  }
+
+  // Court geometry (doubles), metres
+  const COURT = { halfLen: 6.7, halfWid: 3.05, singlesHalfWid: 2.59, netH: 1.524, netBottom: 0.76, shortService: 1.98, longServiceDoubles: 5.94 };
+
+  function createState(params, launch) {
+    const dir = norm(launch.dir);
+    const vel = scl(dir, launch.speed);
+    // Off the racket the shuttle is skirt-first (it was flying cork-first toward the racket).
+    // A small tilt from perfectly reversed seeds the flip direction, as in a real hit.
+    let axis;
+    if (params.flip) {
+      const side = norm(cross(dir, v3(0, 1, 0)).x === 0 && cross(dir, v3(0, 1, 0)).z === 0 ? v3(0, 0, 1) : cross(dir, v3(0, 1, 0)));
+      axis = norm(add(scl(dir, -1), scl(side, Math.tan((launch.tilt ?? params.hitTilt) * Math.PI / 180))));
+    } else axis = dir;
+    const st = {
+      t: 0,
+      pos: { ...launch.pos },
+      vel,
+      q: qFromTo(v3(0, 1, 0), axis),
+      w: v3(0, 0, 0),           // angular velocity, world frame (set below)
+      phase: 'flight',          // flight | rolling | rest
+      events: [],
+      firstBounce: null,
+      apex: launch.pos.y,
+      flipTime: null,
+      restT: 0
+    };
+    // The racket also sets the shuttle turning. Cohen et al. (2015) estimate about 1 rad/s per m/s;
+    // launch.pitchRate overrides it (their high-speed films measured 28 and 206 rad/s).
+    if (params.flip) {
+      const rate = launch.pitchRate ?? launch.speed * 1.0;
+      const ax = qrot(st.q, v3(0, 1, 0));
+      const rot = cross(ax, dir);
+      if (len(rot) > 1e-9) st.w = scl(norm(rot), rate);
+    }
+    return st;
+  }
+
+  // Aerodynamic force & torque at the current state
+  function aero(p, s) {
+    const axis = qrot(s.q, v3(0, 1, 0));
+    const rcp = scl(axis, -p.cpOffset);                // CoM -> centre of pressure (towards skirt)
+    const vAir = sub(add(s.vel, cross(s.w, rcp)), p.wind); // air-relative velocity at the CP
+    const sp = len(vAir);
+    let F = v3(), tau = v3(), aoa = 0;
+    if (sp > 1e-6) {
+      const cosA = Math.max(-1, Math.min(1, dot(norm(vAir), axis)));
+      aoa = Math.acos(cosA);
+      const sin2 = 1 - cosA * cosA;
+      const cd = p.Cd * (1 + p.sideDrag * sin2);             // more drag when flying side-on
+      F = scl(vAir, -0.5 * p.rho * cd * p.area * sp);
+      tau = cross(rcp, F);
+    }
+    // feather vanes spin the shuttle about its axis (only when flying cork-first)
+    const vAxial = dot(sub(s.vel, p.wind), axis);
+    const wAx = dot(s.w, axis);
+    const wTarget = Math.max(0, vAxial) * p.spinPerMps;
+    const tauSpin = (p.Ia * (wTarget - wAx)) * (Math.abs(vAxial) / 0.25 + 4);
+    tau = add(tau, scl(axis, tauSpin));
+    // small extra transverse damping from the skirt's flexing feathers
+    // pitch/yaw damping grows with airspeed (feather skirt resists turning)
+    const wTrans = sub(s.w, scl(axis, wAx));
+    tau = add(tau, scl(wTrans, -p.It * (p.baseDamp + p.pitchDamp * sp)));
+    return { F, tau, aoa, axis, speedAir: sp };
+  }
+
+  function angularAccel(p, s, tauWorld) {
+    // body frame: Euler's equations with I = diag(It, Ia, It)
+    const qi = qconj(s.q);
+    const wb = qrot(qi, s.w);
+    const tb = qrot(qi, tauWorld);
+    const Iw = v3(p.It * wb.x, p.Ia * wb.y, p.It * wb.z);
+    const gyro = cross(wb, Iw);
+    const ab = v3((tb.x - gyro.x) / p.It, (tb.y - gyro.y) / p.Ia, (tb.z - gyro.z) / p.It);
+    return qrot(s.q, ab);
+  }
+
+  function integrateOrientation(s, dt) {
+    const wl = len(s.w);
+    if (wl > 1e-9) s.q = qnorm(qmul(qAxisAngle(s.w, wl * dt), s.q));
+  }
+
+  const CONTACT_H = 0.014; // CoM height when the cork touches the floor
+
+  function step(p, s, dt) {
+    if (s.phase === 'rest') { s.t += dt; return; }
+    const a = aero(p, s);
+    const acc = add(scl(a.F, 1 / p.mass), v3(0, -G, 0));
+    const prev = { ...s.pos };
+    s.vel = add(s.vel, scl(acc, dt));
+    s.pos = add(s.pos, scl(s.vel, dt));
+    s.w = add(s.w, scl(angularAccel(p, s, a.tau), dt));
+    integrateOrientation(s, dt);
+    s.t += dt;
+    s.aoa = a.aoa;
+    if (s.pos.y > s.apex) s.apex = s.pos.y;
+    if (s.flipTime === null && p.flip && a.aoa < (10 * Math.PI / 180) && s.t > 0.001) s.flipTime = s.t;
+
+    // ---- net ----
+    if ((prev.x < 0) !== (s.pos.x < 0) && s.phase === 'flight') {
+      const f = prev.x / (prev.x - s.pos.x);
+      const yc = prev.y + (s.pos.y - prev.y) * f;
+      const zc = prev.z + (s.pos.z - prev.z) * f;
+      if (Math.abs(zc) <= COURT.halfWid + 0.3) {
+        if (yc <= COURT.netH && yc >= COURT.netBottom) {
+          const tape = yc > COURT.netH - 0.04;
+          if (tape) { // net cord: clips the tape, loses most horizontal speed
+            s.vel = v3(s.vel.x * 0.3, Math.abs(s.vel.y) * 0.2 + 1.2, s.vel.z * 0.5);
+            s.w = scl(s.w, 0.3);
+            s.events.push({ t: s.t, type: 'netcord', pos: { ...s.pos } });
+          } else {   // caught in the mesh
+            s.pos.x = prev.x;
+            s.vel = v3(-s.vel.x * 0.04, Math.min(s.vel.y, 0) * 0.2, s.vel.z * 0.1);
+            s.w = scl(s.w, 0.1);
+            s.events.push({ t: s.t, type: 'net', pos: { ...s.pos } });
+          }
+        }
+      }
+    }
+
+    // ---- floor ----
+    if (s.pos.y <= CONTACT_H) {
+      s.pos.y = CONTACT_H;
+      if (s.firstBounce === null) {
+        s.firstBounce = { t: s.t, pos: { ...s.pos }, speed: len(s.vel) };
+        s.events.push({ t: s.t, type: 'land', pos: { ...s.pos } });
+      }
+      if (s.vel.y < 0) {
+        const vy = -s.vel.y * 0.18;
+        s.vel = v3(s.vel.x * 0.35, vy < 0.15 ? 0 : vy, s.vel.z * 0.35);
+        s.w = scl(s.w, 0.25);
+      }
+      if (len(s.vel) < 0.12) { s.phase = 'rest'; s.vel = v3(); s.w = v3(); s.restT = s.t; }
+      else s.phase = 'rolling';
+    } else if (s.phase === 'rolling' && s.pos.y > CONTACT_H + 0.002) {
+      s.phase = 'flight';
+    }
+  }
+
+  // Analytic no-drag trajectory for comparison
+  function vacuumPath(launch, tMax, n = 200) {
+    const out = [];
+    const d = norm(launch.dir), v = scl(d, launch.speed);
+    for (let i = 0; i <= n; i++) {
+      const t = tMax * i / n;
+      const y = launch.pos.y + v.y * t - 0.5 * G * t * t;
+      out.push({ t, x: launch.pos.x + v.x * t, y, z: launch.pos.z + v.z * t });
+      if (y < 0) break;
+    }
+    return out;
+  }
+
+  function judge(pt) {
+    if (!pt) return null;
+    const inX = pt.x > 0 && pt.x <= COURT.halfLen;
+    const inZ = Math.abs(pt.z) <= COURT.halfWid;
+    return inX && inZ ? 'IN' : 'OUT';
+  }
+
+  const api = { v3, add, sub, scl, dot, cross, len, norm, q4, qmul, qrot, qconj, qnorm, qFromTo, qAxisAngle,
+    G, SHUTTLE_TYPES, COURT, airDensity, makeParams, createState, step, aero, vacuumPath, judge };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ShuttlePhysics = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const P = window.ShuttlePhysics;
+const { COURT } = P;
+const $ = (id) => document.getElementById(id);
+const DEG = Math.PI / 180;
+
+// ---------------- shot presets ----------------
+const SHOTS = [
+  { id: 'clear', name: 'Clear',    note: '216 km/h, high', speed: 60, elev: 44, azim: 0, hgt: 2.6, dist: 5.6, lat: 0.4 },
+  { id: 'smash', name: 'Smash',    note: '306 km/h, steep', speed: 85, elev: -13, azim: 2, hgt: 2.9, dist: 4.5, lat: 0.6 },
+  { id: 'drop',  name: 'Drop',     note: '68 km/h, soft',  speed: 19, elev: 6, azim: -4, hgt: 2.6, dist: 5.2, lat: 0.3 },
+  { id: 'drive', name: 'Drive',    note: '115 km/h, flat', speed: 32, elev: 4, azim: 3, hgt: 1.6, dist: 4.0, lat: -1.2 },
+  { id: 'lift',  name: 'Lift',     note: '104 km/h, from low', speed: 29, elev: 52, azim: -2, hgt: 0.9, dist: 1.4, lat: 0.5 },
+  { id: 'net',   name: 'Net shot', note: '15 km/h, tumbles', speed: 4.2, elev: 65, azim: 0, hgt: 1.2, dist: 0.6, lat: 0.4 }
+];
+const shotsEl = $('shots');
+SHOTS.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.className = 'shot'; b.dataset.shot = s.id; b.setAttribute('aria-pressed', 'false');
+  b.innerHTML = `${s.name}<small>${s.note}</small>`;
+  b.title = `${s.name} (key ${i + 1})`;
+  b.addEventListener('click', () => { applyShot(s); hit(); });
+  shotsEl.appendChild(b);
+});
+
+// ---------------- control bindings ----------------
+const fmt = {
+  speed: v => `${(+v).toFixed(1)} m/s · ${Math.round(v * 3.6)} km/h`,
+  elev: v => `${(+v).toFixed(1)}°`,
+  azim: v => `${(+v).toFixed(1)}°`,
+  hgt: v => `${(+v).toFixed(2)} m`,
+  dist: v => `${(+v).toFixed(2)} m`,
+  lat: v => `${(+v).toFixed(2)} m`,
+  vt: v => `${(+v).toFixed(2)} m/s`,
+  windX: v => +v === 0 ? 'calm' : `${Math.abs(v).toFixed(1)} m/s ${v > 0 ? 'tailwind' : 'headwind'}`,
+  windZ: v => +v === 0 ? 'calm' : `${Math.abs(v).toFixed(1)} m/s ${v > 0 ? 'to the right' : 'to the left'}`,
+  alt: v => `${v} m`,
+  temp: v => `${v} °C`
+};
+for (const id of Object.keys(fmt)) {
+  const el = $(id);
+  const upd = () => { $(id + 'Out').textContent = fmt[id](el.value); updateAim(); };
+  el.addEventListener('input', () => { if (['speed','elev','azim','hgt','dist','lat'].includes(id)) markShot(null); upd(); });
+}
+function refreshOutputs() { for (const id of Object.keys(fmt)) $(id + 'Out').textContent = fmt[id]($(id).value); }
+
+let shuttleType = 'feather';
+document.querySelectorAll('[data-type]').forEach(b => b.addEventListener('click', () => {
+  shuttleType = b.dataset.type;
+  document.querySelectorAll('[data-type]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+}));
+
+function markShot(id) { document.querySelectorAll('.shot').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.shot === id))); }
+function applyShot(s) {
+  for (const k of ['speed', 'elev', 'azim', 'hgt', 'dist', 'lat']) $(k).value = s[k];
+  markShot(s.id); refreshOutputs(); updateAim();
+}
+
+function readLaunch() {
+  const el = +$('elev').value * DEG, az = +$('azim').value * DEG;
+  return {
+    pos: { x: -(+$('dist').value), y: +$('hgt').value, z: +$('lat').value },
+    dir: { x: Math.cos(el) * Math.cos(az), y: Math.sin(el), z: Math.cos(el) * Math.sin(az) },
+    speed: +$('speed').value
+  };
+}
+function readParams() {
+  return P.makeParams({
+    type: shuttleType, terminalVelocity: +$('vt').value,
+    altitude: +$('alt').value, temp: +$('temp').value,
+    wind: { x: +$('windX').value, y: 0, z: +$('windZ').value },
+    flip: $('flip').checked
+  });
+}
+
+// ---------------- three.js scene ----------------
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b242a);
+scene.fog = new THREE.Fog(0x1b242a, 30, 70);
+
+const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 200);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 0.25; controls.maxDistance = 45;
+
+scene.add(new THREE.HemisphereLight(0xdfe9f0, 0x2a2f2a, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-4, 14, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 6, bottom: -6, near: 1, far: 40 });
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+
+// hall floor
+const hall = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.75 }));
+hall.rotation.x = -Math.PI / 2; hall.position.y = -0.002; hall.receiveShadow = true; scene.add(hall);
+// court mat (with run-off)
+const mat = new THREE.Mesh(new THREE.PlaneGeometry(COURT.halfLen * 2 + 3, COURT.halfWid * 2 + 2.4), new THREE.MeshStandardMaterial({ color: 0x1d6b57, roughness: 0.9 }));
+mat.rotation.x = -Math.PI / 2; mat.receiveShadow = true; scene.add(mat);
+
+// court lines (40 mm wide, white)
+const lineMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f2, roughness: 0.8 });
+function lineX(x, z0, z1) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.04, Math.abs(z1 - z0)), lineMat); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.001, (z0 + z1) / 2); m.receiveShadow = true; scene.add(m); }
+function lineZ(z, x0, x1) { const m = new THREE.Mesh(new THREE.PlaneGeometry(Math.abs(x1 - x0), 0.04), lineMat); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.001, z); m.receiveShadow = true; scene.add(m); }
+const L = COURT.halfLen, W = COURT.halfWid, SW = COURT.singlesHalfWid;
+lineZ(W - 0.02, -L, L); lineZ(-W + 0.02, -L, L); lineZ(SW - 0.02, -L, L); lineZ(-SW + 0.02, -L, L);
+for (const s of [-1, 1]) {
+  lineX(s * (L - 0.02), -W, W);                       // back boundary / long service (singles)
+  lineX(s * (L - 0.76 + 0.02), -W, W);                // long service line, doubles
+  lineX(s * (COURT.shortService + 0.02), -W, W);      // short service line
+  lineZ(0, s * COURT.shortService, s * L);            // centre line
+}
+
+// net
+const posts = new THREE.MeshStandardMaterial({ color: 0x2b3238, roughness: 0.5, metalness: 0.4 });
+for (const s of [-1, 1]) {
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.55, 12), posts);
+  p.position.set(0, 0.775, s * W); p.castShadow = true; scene.add(p);
+}
+const netTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); g.strokeStyle = 'rgba(20,22,24,0.95)'; g.lineWidth = 3;
+  g.strokeRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set((W * 2) / 0.019 / 4, (COURT.netH - COURT.netBottom) / 0.019 / 4); t.anisotropy = 4; return t;
+})();
+const netH = COURT.netH - COURT.netBottom;
+const net = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, netH), new THREE.MeshStandardMaterial({ map: netTex, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+net.rotation.y = Math.PI / 2; net.position.set(0, COURT.netBottom + netH / 2, 0); scene.add(net);
+const tape = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.075, W * 2), new THREE.MeshStandardMaterial({ color: 0xf5f5f0 }));
+tape.position.set(0, COURT.netH - 0.0375, 0); tape.castShadow = true; scene.add(tape);
+
+// ---------------- shuttlecock model (metres; origin = centre of mass; +Y = nose) ----------------
+function buildShuttle() {
+  const g = new THREE.Group();
+  const corkMat = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.6 });
+  const bandMat = new THREE.MeshStandardMaterial({ color: 0x1f5fa8, roughness: 0.5 });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.013, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), corkMat);
+  dome.position.y = 0.012; g.add(dome);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.0125, 0.014, 24), corkMat);
+  base.position.y = 0.005; g.add(base);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0128, 0.0128, 0.004, 24, 1, true), bandMat);
+  band.position.y = 0.0; g.add(band);
+  // skirt: 16 feathers, each a curved quad from the cork rim to the 66 mm crown
+  const featherMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, transparent: true, opacity: 0.93, side: THREE.DoubleSide });
+  const N = 16, r0 = 0.011, r1 = 0.033, y0 = -0.001, y1 = -0.062;
+  const pos = [], idx = [];
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2, da = (Math.PI * 2 / N) * 0.62, tw = 0.07; // vane twist drives spin
+    const ang = [a - da / 2, a + da / 2];
+    const k = pos.length / 3;
+    for (const [rr, yy, off] of [[r0, y0, 0], [r1, y1, tw], [r1 * 0.94, y1 - 0.004, tw * 1.2]]) {
+      for (const aa of ang) pos.push(Math.cos(aa + off) * rr, yy, Math.sin(aa + off) * rr);
+    }
+    idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3, k + 2, k + 4, k + 3, k + 3, k + 4, k + 5);
+  }
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setIndex(idx); fg.computeVertexNormals();
+  const skirt = new THREE.Mesh(fg, featherMat); g.add(skirt);
+  // shafts and two thread rings
+  const shaftMat = new THREE.MeshStandardMaterial({ color: 0xe6e0d0, roughness: 0.6 });
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const p0 = new THREE.Vector3(Math.cos(a) * r0, y0, Math.sin(a) * r0), p1 = new THREE.Vector3(Math.cos(a) * r1, y1, Math.sin(a) * r1);
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0006, 0.0009, p0.distanceTo(p1), 5), shaftMat);
+    s.position.copy(p0).add(p1).multiplyScalar(0.5); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize()); g.add(s);
+  }
+  for (const t of [0.35, 0.55]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r0 + (r1 - r0) * t, 0.0007, 4, 40), new THREE.MeshStandardMaterial({ color: 0x1f5fa8 }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = y0 + (y1 - y0) * t; g.add(ring);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+const shuttle = buildShuttle();
+scene.add(shuttle);
+
+// racket at the contact point (aim preview)
+const racket = new THREE.Group();
+{
+  const frame = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.006, 8, 48), new THREE.MeshStandardMaterial({ color: 0x23272b, metalness: 0.5, roughness: 0.35 }));
+  frame.scale.set(0.8, 1.05, 1); racket.add(frame);
+  const strings = new THREE.Mesh(new THREE.CircleGeometry(0.115, 40), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+  strings.scale.set(0.8, 1.05, 1); racket.add(strings);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.3, 8), frame.material);
+  shaft.position.y = -0.27; racket.add(shaft);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.2, 10), new THREE.MeshStandardMaterial({ color: 0xb9621a, roughness: 0.8 }));
+  grip.position.y = -0.52; racket.add(grip);
+  racket.traverse(o => { if (o.isMesh) o.castShadow = true; });
+}
+scene.add(racket);
+const aimLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0xe48a40, dashSize: 0.12, gapSize: 0.08 }));
+scene.add(aimLine);
+
+function updateAim() {
+  if (sim && sim.s.phase !== 'rest' && sim.s.t > 0) return;
+  const l = readLaunch();
+  const d = new THREE.Vector3(l.dir.x, l.dir.y, l.dir.z).normalize();
+  const c = new THREE.Vector3(l.pos.x, l.pos.y, l.pos.z);
+  racket.position.copy(c).addScaledVector(d, -0.03);
+  racket.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
+  // keep the handle pointing roughly down
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(racket.quaternion);
+  const want = new THREE.Vector3(0, 1, 0).sub(d.clone().multiplyScalar(d.y)).normalize();
+  if (want.lengthSq() > 0.01) { const ang = Math.atan2(up.clone().cross(want).dot(d), up.dot(want)); racket.rotateZ(ang); }
+  const end = c.clone().addScaledVector(d, Math.min(2.2, 0.3 + l.speed * 0.025));
+  aimLine.geometry.setFromPoints([c, end]); aimLine.computeLineDistances();
+  aimLine.visible = true;
+  if (!sim || sim.s.phase === 'rest') placeShuttleAtLaunch(l);
+}
+function placeShuttleAtLaunch(l) {
+  restAnim = null;
+  const p = readParams();
+  const st = P.createState(p, l);
+  setShuttle(st);
+}
+
+// trails
+const MAXPTS = 6000;
+function makeTrail(color, opacity) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAXPTS * 3), 3));
+  geo.setDrawRange(0, 0);
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity }));
+  line.frustumCulled = false; scene.add(line); return line;
+}
+const trails = [makeTrail(0xf0a45e, 1), makeTrail(0xf0a45e, 0.35), makeTrail(0xf0a45e, 0.15)];
+let trailN = 0;
+const vacLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0xc9d4db, dashSize: 0.25, gapSize: 0.18, transparent: true, opacity: 0.7 }));
+vacLine.frustumCulled = false; scene.add(vacLine);
+const marker = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.11, 32), new THREE.MeshBasicMaterial({ color: 0x3cb371, side: THREE.DoubleSide }));
+marker.rotation.x = -Math.PI / 2; marker.position.y = 0.004; marker.visible = false; scene.add(marker);
+
+function shiftTrails() {
+  const pa = trails.map(t => t.geometry.attributes.position.array);
+  const counts = trails.map(t => t.geometry.drawRange.count);
+  for (let i = trails.length - 1; i > 0; i--) { pa[i].set(pa[i - 1]); trails[i].geometry.setDrawRange(0, counts[i - 1]); trails[i].geometry.attributes.position.needsUpdate = true; }
+  trails[0].geometry.setDrawRange(0, 0); trailN = 0;
+}
+function pushTrail(p) {
+  if (trailN >= MAXPTS) return;
+  const a = trails[0].geometry.attributes.position;
+  a.array[trailN * 3] = p.x; a.array[trailN * 3 + 1] = p.y; a.array[trailN * 3 + 2] = p.z;
+  trailN++; trails[0].geometry.setDrawRange(0, trailN); a.needsUpdate = true;
+}
+
+// ---------------- camera modes ----------------
+let camMode = 'broadcast';
+const tmpOffset = new THREE.Vector3();
+function setCam(mode, instant = false) {
+  camMode = mode;
+  document.querySelectorAll('[data-cam]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cam === mode)));
+  const aspect = camera.aspect || 1.5;
+  let pos, tgt;
+  if (mode === 'broadcast') { const d = Math.max(1, 1.05 / aspect); pos = new THREE.Vector3(-11.5 * d, 5.2 * d, 0); tgt = new THREE.Vector3(1.2, 1.6, 0); }
+  else if (mode === 'side') { const d = Math.max(13, 15 / aspect); pos = new THREE.Vector3(0, 3.4, d); tgt = new THREE.Vector3(0, 2.6, 0); }
+  else {
+    const s = shuttle.position.clone();
+    tgt = s; pos = s.clone().add(new THREE.Vector3(-0.25, 0.25, 1.0).multiplyScalar(shuttle.scale.x / 3 * 1.0 + 0.15));
+  }
+  camTween = { from: camera.position.clone(), to: pos, tFrom: controls.target.clone(), tTo: tgt, k: instant ? 1 : 0 };
+}
+let camTween = null;
+document.querySelectorAll('[data-cam]').forEach(b => b.addEventListener('click', () => setCam(b.dataset.cam)));
+
+let userTs = 0.25;
+document.querySelectorAll('[data-ts]').forEach(b => b.addEventListener('click', () => {
+  userTs = +b.dataset.ts;
+  document.querySelectorAll('[data-ts]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+}));
+
+// ---------------- simulation driver ----------------
+const DT = 1 / 5000;
+let sim = null;
+let restAnim = null;
+
+function setShuttle(st) {
+  const sc = $('big').checked ? 3 : 1;
+  shuttle.scale.setScalar(sc);
+  shuttle.position.set(st.pos.x, st.pos.y + (sc - 1) * 0.014, st.pos.z);
+  shuttle.quaternion.set(st.q.x, st.q.y, st.q.z, st.q.w);
+}
+
+function hit() {
+  const params = readParams();
+  const launch = readLaunch();
+  const s = P.createState(params, launch);
+  const vac = P.vacuumPath(launch, 12, 400);
+  sim = { params, launch, s, vac, samples: [], nextSample: 0, peakSpin: 0, v01: null, lastEvents: 0, done: false };
+  restAnim = null;
+  shiftTrails(); pushTrail(s.pos);
+  vacLine.geometry.setFromPoints(vac.filter(p => p.y > -0.01).map(p => new THREE.Vector3(p.x, Math.max(p.y, 0.003), p.z)));
+  vacLine.computeLineDistances();
+  vacLine.visible = $('vac').checked;
+  marker.visible = false;
+  aimLine.visible = false;
+  hideCallout();
+  $('vtLabel').textContent = `terminal ${params.vt.toFixed(2)} m/s`;
+  for (const id of ['rFlip', 'rDecel', 'rApex', 'rTime', 'rLand', 'rVland', 'rSpin', 'rVac']) $(id).textContent = '–';
+  const vl = vac.find((p, i) => i > 0 && p.y <= 0);
+  $('rVac').textContent = vl ? `${vl.x.toFixed(1)} m from net` : 'beyond 12 s';
+  record(true);
+}
+
+function timeScale() {
+  if (!sim) return userTs;
+  if (!$('slowmo').checked) return userTs;
+  const t = sim.s.t;
+  const slow = Math.min(userTs, 0.02);
+  if (t < 0.12) return slow;
+  if (t < 0.25) { const k = (t - 0.12) / 0.13; return slow + (userTs - slow) * k * k; }
+  return userTs;
+}
+
+function record(force) {
+  const s = sim.s;
+  if (!force && s.t < sim.nextSample) return;
+  sim.nextSample = s.t + 0.001;
+  const axis = P.qrot(s.q, { x: 0, y: 1, z: 0 });
+  const spin = P.dot(s.w, axis) / (2 * Math.PI);
+  sim.peakSpin = Math.max(sim.peakSpin, Math.abs(spin));
+  sim.samples.push({ t: s.t, x: s.pos.x, y: s.pos.y, speed: P.len(s.vel), aoa: (s.aoa ?? Math.PI) / DEG, spin });
+  if (sim.v01 === null && s.t >= 0.1) sim.v01 = P.len(s.vel);
+}
+
+function advance(simDt) {
+  const s = sim.s;
+  let n = Math.min(Math.ceil(simDt / DT), 8000);
+  let trailAcc = 0;
+  while (n-- > 0 && s.phase !== 'rest') {
+    P.step(sim.params, s, DT);
+    record(false);
+    trailAcc += DT;
+    if (trailAcc >= 0.002) { pushTrail(s.pos); trailAcc = 0; }
+  }
+  pushTrail(s.pos);
+  if (s.events.length > sim.lastEvents) {
+    for (const e of s.events.slice(sim.lastEvents)) onEvent(e);
+    sim.lastEvents = s.events.length;
+  }
+  if (s.phase === 'rest' && !sim.done) finish();
+}
+
+function onEvent(e) {
+  if (e.type === 'net') showCallout('NET', 'net');
+  else if (e.type === 'netcord') showCallout('NET CORD', 'net');
+  else if (e.type === 'land') {
+    const v = sim.s.events.some(x => x.type === 'net') && e.pos.x < 0 ? 'NET' : P.judge(e.pos);
+    marker.position.set(e.pos.x, 0.004, e.pos.z);
+    marker.material.color.set(v === 'IN' ? 0x3cb371 : v === 'OUT' ? 0xe0625a : 0xb0bcc4);
+    marker.visible = true;
+    showCallout(v, v.toLowerCase());
+    const d = e.pos.x;
+    $('rLand').innerHTML = (d > 0 ? `${d.toFixed(2)} m past net` : `${(-d).toFixed(2)} m short`) + `<span class="verdict ${v.toLowerCase()}">${v}</span>`;
+    $('rVland').textContent = `${(sim.s.firstBounce.speed).toFixed(2)} m/s`;
+    $('rTime').textContent = `${sim.s.firstBounce.t.toFixed(2)} s`;
+  }
+}
+
+function finish() {
+  sim.done = true;
+  const s = sim.s;
+  $('rFlip').textContent = !sim.params.flip ? 'launched cork-first' : s.flipTime ? `${(s.flipTime * 1000).toFixed(1)} ms` : 'did not flip (too slow)';
+  $('rApex').textContent = `${s.apex.toFixed(2)} m`;
+  $('rSpin').textContent = `${sim.peakSpin.toFixed(1)} rev/s`;
+  if (sim.v01 !== null) {
+    const pct = (1 - sim.v01 / sim.launch.speed) * 100;
+    $('rDecel').textContent = `${(sim.v01 * 3.6).toFixed(0)} km/h (−${pct.toFixed(0)}%)`;
+  }
+  // settle onto its side, cork and skirt rim both on the floor
+  const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(shuttle.quaternion);
+  let h = new THREE.Vector3(axis.x, 0, axis.z);
+  if (h.lengthSq() < 1e-4) h.set(sim.s.vel.x || 1, 0, sim.s.vel.z || 0.3);
+  h.normalize();
+  const target = h.clone().multiplyScalar(Math.cos(17 * DEG)); target.y = -Math.sin(17 * DEG);
+  const q1 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), target.normalize());
+  restAnim = { q0: shuttle.quaternion.clone(), q1, y0: shuttle.position.y, k: 0 };
+}
+
+function showCallout(text, cls) { const c = $('callout'); c.textContent = text; c.className = 'callout ' + cls; c.style.opacity = '1'; clearTimeout(showCallout.t); showCallout.t = setTimeout(() => c.style.opacity = '0', 1800); }
+function hideCallout() { $('callout').style.opacity = '0'; }
+
+// ---------------- HUD & charts ----------------
+const hud = { speed: $('hSpeed'), height: $('hHeight'), time: $('hTime'), aoa: $('hAoa'), spin: $('hSpin') };
+function updateHud() {
+  if (!sim) return;
+  const s = sim.s, last = sim.samples[sim.samples.length - 1];
+  hud.speed.innerHTML = `${Math.round(P.len(s.vel) * 3.6)}<small>km/h</small>`;
+  hud.height.innerHTML = `${Math.max(0, s.pos.y).toFixed(2)}<small>m</small>`;
+  hud.time.innerHTML = `${s.t.toFixed(3)}<small>s</small>`;
+  hud.aoa.innerHTML = `${s.phase === 'flight' ? Math.round(last ? last.aoa : 180) : '–'}<small>°</small>`;
+  hud.spin.innerHTML = `${Math.abs(last ? last.spin : 0).toFixed(0)}<small>rev/s</small>`;
+}
+
+function tok(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function prepCanvas(c) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return { g, w, h };
+}
+function axes(g, box, xs, ys, xt, yt, xfmt, yfmt, colors) {
+  g.font = '10.5px "IBM Plex Mono", ui-monospace, monospace'; g.lineWidth = 1;
+  g.strokeStyle = colors.grid; g.fillStyle = colors.muted;
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (const v of xt) { const x = xs(v); g.beginPath(); g.moveTo(x, box.t); g.lineTo(x, box.b); g.stroke(); g.fillText(xfmt(v), x, box.b + 4); }
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (const v of yt) { const y = ys(v); g.beginPath(); g.moveTo(box.l, y); g.lineTo(box.r, y); g.stroke(); g.fillText(yfmt(v), box.l - 5, y); }
+}
+function niceTicks(max, n = 4) { const raw = max / n; const p = Math.pow(10, Math.floor(Math.log10(raw))); const m = [1, 2, 2.5, 5, 10].find(k => k * p >= raw) * p; const out = []; for (let v = 0; v <= max + 1e-9; v += m) out.push(+v.toFixed(6)); return out; }
+
+function drawCharts() {
+  const colors = { grid: tok('--plot-grid'), muted: tok('--muted'), accent: tok('--accent'), ink: tok('--ink'), court: tok('--court'), bad: tok('--bad') };
+  drawValidation(colors);
+  const smp = sim ? sim.samples : [];
+  // --- path ---
+  {
+    const { g, w, h } = prepCanvas($('cPath'));
+    const box = { l: 34, r: w - 8, t: 8, b: h - 20 };
+    const apex = sim ? Math.max(sim.s.apex, 3) : 4;
+    const yMax = Math.ceil(apex + 0.8);
+    const xs = v => box.l + (v + L) / (2 * L) * (box.r - box.l), ys = v => box.b - v / yMax * (box.b - box.t);
+    axes(g, box, xs, ys, [-6.7, -1.98, 0, 1.98, 6.7], niceTicks(yMax, 3), v => Math.abs(v) < 1e-6 ? 'net' : `${v > 0 ? '' : '−'}${Math.abs(v)}`, v => `${v}m`, colors);
+    // net
+    g.strokeStyle = colors.ink; g.lineWidth = 2; g.beginPath(); g.moveTo(xs(0), ys(0)); g.lineTo(xs(0), ys(COURT.netH)); g.stroke();
+    g.strokeStyle = colors.court; g.lineWidth = 3; g.beginPath(); g.moveTo(xs(-L), box.b); g.lineTo(xs(L), box.b); g.stroke();
+    if (sim) {
+      g.save(); g.beginPath(); g.rect(box.l, box.t - 4, box.r - box.l, box.b - box.t + 4); g.clip();
+      if ($('vac').checked) {
+        g.setLineDash([5, 4]); g.strokeStyle = colors.muted; g.lineWidth = 1.5; g.beginPath();
+        sim.vac.forEach((p, i) => { const x = xs(p.x), y = ys(Math.max(p.y, 0)); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.setLineDash([]);
+      }
+      g.strokeStyle = colors.accent; g.lineWidth = 2.2; g.beginPath();
+      smp.forEach((p, i) => { const x = xs(p.x), y = ys(p.y); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+      const lp = smp[smp.length - 1]; if (lp) { g.fillStyle = colors.accent; g.beginPath(); g.arc(xs(lp.x), ys(lp.y), 3.5, 0, Math.PI * 2); g.fill(); }
+      g.restore();
+    }
+  }
+  // --- speed ---
+  {
+    const { g, w, h } = prepCanvas($('cSpeed'));
+    const box = { l: 34, r: w - 8, t: 8, b: h - 20 };
+    const tEnd = sim ? Math.max(1, Math.ceil((sim.done ? sim.s.t : Math.max(sim.s.t, 1)) * 2) / 2) : 2;
+    const vMax = sim ? Math.max(10, sim.launch.speed * 1.05) : 60;
+    const xs = v => box.l + v / tEnd * (box.r - box.l), ys = v => box.b - v / vMax * (box.b - box.t);
+    axes(g, box, xs, ys, niceTicks(tEnd, 4), niceTicks(vMax, 3), v => `${v}s`, v => `${v}`, colors);
+    if (sim) {
+      g.setLineDash([5, 4]); g.strokeStyle = colors.muted; g.lineWidth = 1.3; g.beginPath(); g.moveTo(box.l, ys(sim.params.vt)); g.lineTo(box.r, ys(sim.params.vt)); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = colors.accent; g.lineWidth = 2.2; g.beginPath();
+      smp.forEach((p, i) => { const x = xs(p.t), y = ys(p.speed); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+    }
+    g.fillStyle = colors.muted; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('m/s', box.l + 4, box.t);
+  }
+  // --- flip ---
+  {
+    const { g, w, h } = prepCanvas($('cAoa'));
+    const box = { l: 34, r: w - 8, t: 8, b: h - 20 };
+    const tEnd = 0.3;
+    const xs = v => box.l + v / tEnd * (box.r - box.l), ys = v => box.b - v / 180 * (box.b - box.t);
+    axes(g, box, xs, ys, [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3], [0, 45, 90, 135, 180], v => `${Math.round(v * 1000)}`, v => `${v}°`, colors);
+    if (sim) {
+      g.strokeStyle = colors.accent; g.lineWidth = 2.2; g.beginPath();
+      let first = true;
+      for (const p of smp) { if (p.t > tEnd) break; const x = xs(p.t), y = ys(p.aoa); first ? g.moveTo(x, y) : g.lineTo(x, y); first = false; }
+      g.stroke();
+      if (sim.s.flipTime && sim.s.flipTime <= tEnd) {
+        const x = xs(sim.s.flipTime); g.strokeStyle = colors.ink; g.setLineDash([3, 3]); g.lineWidth = 1; g.beginPath(); g.moveTo(x, box.t); g.lineTo(x, box.b); g.stroke(); g.setLineDash([]);
+        g.fillStyle = colors.ink; g.textAlign = x > box.r - 80 ? 'right' : 'left'; g.textBaseline = 'top';
+        g.fillText(`flipped ${(sim.s.flipTime * 1000).toFixed(0)} ms`, x + (g.textAlign === 'left' ? 4 : -4), box.t + 2);
+      }
+    }
+    g.fillStyle = colors.muted; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('ms', box.r - 2, box.b - 2);
+  }
+}
+
+// ---------------- validation against published data ----------------
+const FIG3 = [ // Cohen et al. 2015, Fig. 3 and §1.2.1 (flip), Fig. 3 text (aligned / stabilised)
+  { U: 18.6, w0: 206, flip: 16, settle: 130 },
+  { U: 10.4, w0: 28, flip: 39, settle: 180 }
+];
+const FIG10 = [[19.8, 39], [24.7, 44], [6.8, 55], [9.7, 44], [9.5, 30], [9.6, 18], [13.4, 58], [37.6, 38], [32.3, 12]];
+let VAL = null;
+function runValidation() {
+  const dt = 1 / 5000, Y0 = 1.0, X0 = -40; // far from the net so only flight physics is tested
+  const base = () => P.makeParams({ type: 'feather' });
+  // flip & settling (nose within 10° of the flight path)
+  const flips = FIG3.map(e => {
+    const p = base(), th = 20 * DEG;
+    const s = P.createState(p, { pos: { x: X0, y: 1.5, z: 0 }, dir: { x: Math.cos(th), y: Math.sin(th), z: 0 }, speed: e.U, pitchRate: e.w0 });
+    let flip = null, settle = null;
+    while (s.t < 0.6 && s.phase === 'flight') {
+      P.step(p, s, dt); const a = s.aoa / DEG;
+      if (a < 10 && flip === null) flip = s.t;
+      if (a > 10) settle = null; else if (settle === null) settle = s.t;
+    }
+    return { ...e, mFlip: flip * 1000, mSettle: settle === null ? null : settle * 1000 };
+  });
+  // trajectories: this model vs point-mass drag model with aerodynamic length 4.6 m
+  const trajs = FIG10.map(([U, deg]) => {
+    const th = deg * DEG, p = base();
+    const s = P.createState(p, { pos: { x: X0, y: Y0, z: 0 }, dir: { x: Math.cos(th), y: Math.sin(th), z: 0 }, speed: U });
+    const model = [{ x: 0, y: Y0 }];
+    let k = 0;
+    while (s.firstBounce === null && s.t < 8) { P.step(p, s, dt); if (++k % 50 === 0) model.push({ x: s.pos.x - X0, y: s.pos.y }); }
+    model.push({ x: s.pos.x - X0, y: 0 });
+    const Lr = 4.6; let x = 0, y = Y0, vx = U * Math.cos(th), vy = U * Math.sin(th);
+    const ref = [{ x, y }]; k = 0;
+    while (y > 0) { const v = Math.hypot(vx, vy); vx += -v * vx / Lr * dt; vy += (-P.G - v * vy / Lr) * dt; const px = x, py = y; x += vx * dt; y += vy * dt;
+      if (y <= 0) { x = px + (x - px) * py / (py - y); y = 0; } if (++k % 50 === 0 || y === 0) ref.push({ x, y }); }
+    return { U, deg, model, ref, rModel: model[model.length - 1].x, rRef: x };
+  });
+  // terminal speed: drop from 40 m, cork-first
+  const p = base();
+  const s = P.createState({ ...p, flip: false }, { pos: { x: X0, y: 40, z: 0 }, dir: { x: 0, y: -1, z: 0 }, speed: 0.01 });
+  while (s.t < 5) P.step(p, s, dt);
+  const diffs = trajs.map(t => (t.rModel - t.rRef) / t.rRef * 100);
+  VAL = { flips, trajs, vt: P.len(s.vel), CdS: p.Cd * p.area * 1e4, meanAbs: diffs.reduce((a, d) => a + Math.abs(d), 0) / diffs.length,
+    maxDiff: diffs.reduce((m, d, i) => Math.abs(d) > Math.abs(m.d) ? { d, i } : m, { d: 0, i: 0 }) };
+  $('vVt').textContent = `${VAL.vt.toFixed(2)} m/s`;
+  $('vCdS').textContent = `${VAL.CdS.toFixed(1)} cm²`;
+  $('vRange').textContent = `${VAL.meanAbs.toFixed(1)}% average`;
+  const mt = trajs[VAL.maxDiff.i];
+  $('vRangeMax').textContent = `${VAL.maxDiff.d > 0 ? '+' : ''}${VAL.maxDiff.d.toFixed(1)}% (${mt.U} m/s, ${mt.deg}°)`;
+  const slow = flips[1], fast = flips[0];
+  const d1 = Math.abs(fast.mFlip - fast.flip), d2 = Math.abs(slow.mFlip - slow.flip);
+  $('vCaveat').textContent = `The film ran at one frame per 5 ms (${fast.U} m/s) and 6.5 ms (${slow.U} m/s), so measured flip times are only accurate to about one frame. ` +
+    `The model is ${d1.toFixed(0)} ms and ${d2.toFixed(0)} ms away from them. ` +
+    `Flip time here is the first moment the nose is within 10° of the flight path; settling is when it stays there. The paper does not define either precisely.`;
+}
+
+function drawValidation(colors) {
+  if (!VAL) return;
+  // --- dumbbell: measured vs model ---
+  {
+    const { g, w, h } = prepCanvas($('cValFlip'));
+    const rows = [];
+    for (const f of VAL.flips) rows.push({ label: `Flip, ${f.U} m/s`, m: f.flip, v: f.mFlip });
+    for (const f of VAL.flips) rows.push({ label: `Settle, ${f.U} m/s`, m: f.settle, v: f.mSettle });
+    const box = { l: 96, r: w - 12, t: 10, b: h - 20 };
+    const xMax = 250, xs = v => box.l + v / xMax * (box.r - box.l);
+    axes(g, box, xs, () => 0, [0, 50, 100, 150, 200, 250], [], v => `${v}`, () => '', colors);
+    g.fillStyle = colors.muted; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('ms', box.r, box.b - 2);
+    const rh = (box.b - box.t) / rows.length;
+    rows.forEach((r, i) => {
+      const y = box.t + rh * (i + 0.5);
+      g.fillStyle = colors.ink; g.textAlign = 'right'; g.textBaseline = 'middle'; g.font = '11.5px "IBM Plex Sans", system-ui, sans-serif';
+      g.fillText(r.label, box.l - 8, y);
+      g.font = '10.5px "IBM Plex Mono", ui-monospace, monospace';
+      if (r.v != null) { g.strokeStyle = colors.muted; g.lineWidth = 2; g.beginPath(); g.moveTo(xs(r.m), y); g.lineTo(xs(r.v), y); g.stroke(); }
+      g.fillStyle = colors.ink; g.beginPath(); g.arc(xs(r.m), y, 5, 0, Math.PI * 2); g.fill();
+      if (r.v != null) { g.fillStyle = colors.accent; g.beginPath(); g.arc(xs(r.v), y, 5, 0, Math.PI * 2); g.fill(); }
+    });
+  }
+  // --- trajectories ---
+  {
+    const { g, w, h } = prepCanvas($('cValTraj'));
+    const box = { l: 34, r: w - 8, t: 8, b: h - 20 };
+    const xMax = Math.ceil(Math.max(...VAL.trajs.map(t => Math.max(t.rModel, t.rRef))) + 0.5);
+    const yMax = Math.ceil(Math.max(...VAL.trajs.flatMap(t => t.model.map(p => p.y))) + 0.5);
+    // equal metres per pixel on both axes would squash the plot; keep separate scales and label both
+    const xs = v => box.l + v / xMax * (box.r - box.l), ys = v => box.b - v / yMax * (box.b - box.t);
+    axes(g, box, xs, ys, niceTicks(xMax, 5), niceTicks(yMax, 3), v => `${v}m`, v => `${v}m`, colors);
+    for (const t of VAL.trajs) {
+      g.setLineDash([4, 3]); g.strokeStyle = colors.muted; g.lineWidth = 1.4; g.beginPath();
+      t.ref.forEach((p, i) => i ? g.lineTo(xs(p.x), ys(p.y)) : g.moveTo(xs(p.x), ys(p.y))); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = colors.accent; g.lineWidth = 1.8; g.beginPath();
+      t.model.forEach((p, i) => i ? g.lineTo(xs(p.x), ys(p.y)) : g.moveTo(xs(p.x), ys(p.y))); g.stroke();
+    }
+  }
+}
+
+// ---------------- main loop ----------------
+function resize() {
+  const st = $('stage'); const w = st.clientWidth, h = st.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(() => { resize(); drawCharts(); }).observe($('stage'));
+
+let last = performance.now(), frame = 0;
+function loop(now) {
+  const rdt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (sim && sim.s.phase !== 'rest') {
+    const ts = timeScale();
+    $('badge').hidden = !(ts < 0.1);
+    $('badge').textContent = `High-speed cam ×${ts < 0.1 ? (ts).toFixed(ts < 0.03 ? 2 : 2) : ''}`;
+    advance(rdt * ts);
+    setShuttle(sim.s);
+  } else $('badge').hidden = true;
+
+  if (restAnim && restAnim.k < 1) {
+    restAnim.k = Math.min(1, restAnim.k + rdt / 0.35);
+    const e = 1 - Math.pow(1 - restAnim.k, 3);
+    shuttle.quaternion.slerpQuaternions(restAnim.q0, restAnim.q1, e);
+    const sc = shuttle.scale.x;
+    shuttle.position.y = restAnim.y0 + ((0.02 * sc) - restAnim.y0) * e;
+  }
+
+  // camera
+  if (camTween) {
+    camTween.k = Math.min(1, camTween.k + rdt / 0.7);
+    const e = camTween.k < 1 ? 1 - Math.pow(1 - camTween.k, 3) : 1;
+    camera.position.lerpVectors(camTween.from, camTween.to, e);
+    controls.target.lerpVectors(camTween.tFrom, camTween.tTo, e);
+    if (camTween.k >= 1) camTween = null;
+  } else if (camMode === 'follow') {
+    tmpOffset.copy(camera.position).sub(controls.target);
+    controls.target.lerp(shuttle.position, 0.35);
+    camera.position.copy(controls.target).add(tmpOffset);
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  if (sim && !sim.done && (frame++ % 2 === 0)) { drawCharts(); }
+  updateHud();
+  requestAnimationFrame(loop);
+}
+
+// ---------------- events ----------------
+$('hitBtn').addEventListener('click', hit);
+$('vac').addEventListener('change', () => { vacLine.visible = $('vac').checked && !!sim; drawCharts(); });
+$('big').addEventListener('change', () => { const sc = $('big').checked ? 3 : 1; const y = shuttle.position.y - (shuttle.scale.x - 1) * 0.014; shuttle.scale.setScalar(sc); shuttle.position.y = y + (sc - 1) * 0.014; });
+window.addEventListener('keydown', (e) => {
+  if (e.target.matches('input, textarea, select') && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
+  if (e.code === 'Space') { e.preventDefault(); hit(); }
+  else if (/^Digit[1-6]$/.test(e.code)) { applyShot(SHOTS[+e.code.slice(5) - 1]); hit(); }
+  else if (e.key === 'c' || e.key === 'C') { const m = ['broadcast', 'side', 'follow']; setCam(m[(m.indexOf(camMode) + 1) % 3]); }
+});
+const mq = window.matchMedia('(prefers-color-scheme: dark)');
+mq.addEventListener?.('change', drawCharts);
+new MutationObserver(drawCharts).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// ---------------- start: a smash in mid-flight-ready state ----------------
+resize();
+applyShot(SHOTS[0]);
+refreshOutputs();
+setCam('broadcast', true);
+drawCharts();
+requestAnimationFrame((t) => { last = t; loop(t); });
+setTimeout(() => { runValidation(); drawCharts(); }, 50);
+setTimeout(hit, 500);
+</script>
